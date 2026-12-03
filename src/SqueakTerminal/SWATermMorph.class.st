@@ -485,6 +485,15 @@ SWATermMorph >> codeReferenceAt: aCell [
 
 {
 	#category : #'code references',
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:25'
+}
+SWATermMorph >> codeReferenceHandler: aBlockOrNil [
+	"A block taking the clicked SWATermCodeReference, instead of opening a browser on it."
+	self setProperty: #codeReferenceHandler toValue: aBlockOrNil.
+]
+
+{
+	#category : #'code references',
 	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:21'
 }
 SWATermMorph >> codeReferenceIn: rowBytes at: aColumn [
@@ -1200,16 +1209,18 @@ SWATermMorph >> navigationKeyFor: evt [
 
 {
 	#category : #'code references',
-	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:07'
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:25'
 }
 SWATermMorph >> openCodeReferenceFor: evt [
-	"Answer whether the press opened a tool. Shift still starts a selection."
+	"Answer whether the press was taken by a code reference. Shift still starts a selection."
 	| reference |
 	self activatesCodeReferences ifFalse: [^ false].
 	(evt redButtonChanged and: [evt shiftPressed not]) ifFalse: [^ false].
 	reference := self codeReferenceAt: (self cellAtPoint: evt position).
 	reference ifNil: [^ false].
-	reference browse.
+	(self valueOfProperty: #codeReferenceHandler)
+		ifNil: [reference browse]
+		ifNotNil: [:handler | handler value: reference].
 	^ true
 ]
 

@@ -19,12 +19,33 @@ Class {
 
 {
 	#category : #parsing,
-	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:20'
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+}
+SWATermCodeReference class >> fileIn: aString at: anIndex inCode: aBlock [
+	"The whole run of inline code around anIndex, up to a space, when it names a file."
+	| first last |
+	(aBlock value: anIndex) ifFalse: [^ nil].
+	(aString at: anIndex) isSeparator ifTrue: [^ nil].
+	first := anIndex.
+	[first > 1 and: [(aBlock value: first - 1) and: [(aString at: first - 1) isSeparator not]]] whileTrue: [first := first - 1].
+	last := anIndex.
+	[last < aString size and: [(aBlock value: last + 1) and: [(aString at: last + 1) isSeparator not]]] whileTrue: [last := last + 1].
+	[first < last and: ['("''' includes: (aString at: first)]] whileTrue: [first := first + 1].
+	[last > first and: [',;:)"''' includes: (aString at: last)]] whileTrue: [last := last - 1].
+	(self looksLikeFile: (aString copyFrom: first to: last)) ifFalse: [^ nil].
+	^ (self new setKind: #file className: nil isMeta: false selector: nil text: (aString copyFrom: first to: last))
+		from: first to: last
+]
+
+{
+	#category : #parsing,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
 }
 SWATermCodeReference class >> in: aString at: anIndex inCode: aBlock [
-	"aBlock answers whether the character at an index was drawn as inline code. A token never crosses a change of styling, so in SROpenCode: the prose colon after a backticked class stays outside."
+	"aBlock answers whether the character at an index was drawn as inline code. A token never crosses a change of styling, so in SROpenCode: the prose colon after a backticked class stays outside. Inline code that names a file is one reference."
 	| string style first last |
 	(anIndex between: 1 and: aString size) ifFalse: [^ nil].
+	(self fileIn: aString at: anIndex inCode: aBlock) ifNotNil: [:file | ^ file].
 	string := aString copyReplaceAll: ' class>>' with: '_class>>'.
 	(self isTokenCharacter: (string at: anIndex)) ifFalse: [^ nil].
 	style := aBlock value: anIndex.
@@ -71,6 +92,24 @@ SWATermCodeReference class >> isTokenCharacter: aCharacter [
 
 {
 	#category : #parsing,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+}
+SWATermCodeReference class >> looksLikeFile: aString [
+	"A name with an extension, or a path. Not a URL, not Class>>selector, not a number."
+	| extension |
+	aString size < 3 ifTrue: [^ false].
+	((aString includesSubstring: '://') or: [aString includesSubstring: '>>']) ifTrue: [^ false].
+	(aString includesAnyOf: '/\') ifTrue: [^ true].
+	(aString includes: $.) ifFalse: [^ false].
+	extension := aString copyAfterLast: $..
+	^ (aString copyUpToLast: $.) notEmpty
+		and: [(extension size between: 1 and: 10)
+		and: [(extension allSatisfy: [:c | c isAlphaNumeric])
+		and: [extension anySatisfy: [:c | c isLetter]]]]
+]
+
+{
+	#category : #parsing,
 	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:08'
 }
 SWATermCodeReference class >> looksLikeSelector: aString [
@@ -78,6 +117,20 @@ SWATermCodeReference class >> looksLikeSelector: aString [
 	aString first isLowercase ifFalse: [^ false].
 	(aString includes: $:) ifFalse: [^ false].
 	^ (aString occurrencesOf: $:) >= 2 or: [aString anySatisfy: [:c | c isUppercase]]
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+}
+SWATermCodeReference class >> openFileListOn: aFullName [
+	| list index name |
+	list := FileList newOn: (FileDirectory on: (FileDirectory dirPathFor: aFullName)).
+	ToolBuilder open: list.
+	name := FileDirectory localNameFor: aFullName.
+	index := list fileList findFirst: [:each | (list fileNameFromFormattedItem: each) = name].
+	index > 0 ifTrue: [list fileListIndex: index].
+	^ list
 ]
 
 {
@@ -130,12 +183,67 @@ SWATermCodeReference >> behavior [
 
 {
 	#category : #browsing,
-	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:07'
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
 }
 SWATermCodeReference >> browse [
+	kind == #file ifTrue: [^ self browseFileIn: FileDirectory default].
 	kind == #class ifTrue: [^ ToolSet browseClass: self behavior].
 	kind == #method ifTrue: [^ ToolSet browse: (self behavior lookupSelector: selector) methodClass selector: selector].
 	^ SystemNavigation default browseAllImplementorsOf: selector
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+}
+SWATermCodeReference >> browseFileIn: aDirectory [
+	"Searching may walk a large tree, so it runs below the MCP evaluations; the file browser opens in the UI process."
+	[| path |
+	path := self findFileIn: aDirectory.
+	Project current addDeferredUIMessage: [
+		path
+			ifNil: [Transcript showln: 'No file ', text, ' below ', aDirectory fullName]
+			ifNotNil: [self class openFileListOn: path]]]
+		forkAt: Processor systemBackgroundPriority
+		named: 'find ', text
+]
+
+{
+	#category : #accessing,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:25'
+}
+SWATermCodeReference >> crossRefKey [
+	"SWA's spelling: 'Class', 'Class>>selector' or 'Class class>>selector' for the class that implements it; nil for a bare selector."
+	kind == #class ifTrue: [^ self behavior name].
+	kind == #method ifTrue: [^ (self behavior lookupSelector: selector) methodClass name, '>>', selector].
+	^ nil
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:48'
+}
+SWATermCodeReference >> findFileIn: aDirectory [
+	"Full name of the file text names: as a path from aDirectory or absolute, else the first file of that name below it, else the first whose name ends with it (replies shorten '2026-12-03-terminal.png' to 'terminal.png'). Hidden directories and node_modules are skipped."
+	| relative name queue visited suffixMatch |
+	relative := (text copyReplaceAll: '/' with: FileDirectory slash) copyReplaceAll: '\' with: FileDirectory slash.
+	(FileDirectory default fileExists: relative) ifTrue: [^ FileDirectory default fullNameFor: relative].
+	(aDirectory fileExists: relative) ifTrue: [^ aDirectory fullNameFor: relative].
+	name := FileDirectory localNameFor: relative.
+	queue := OrderedCollection with: aDirectory -> 0.
+	visited := 0.
+	[queue notEmpty and: [visited < 5000]] whileTrue: [ | next |
+		next := queue removeFirst.
+		visited := visited + 1.
+		[next key entries do: [:entry |
+			entry isDirectory
+				ifTrue: [(next value < 8 and: [(entry name beginsWith: '.') not and: [entry name ~= 'node_modules']])
+					ifTrue: [queue add: (next key directoryNamed: entry name) -> (next value + 1)]]
+				ifFalse: [((next key fullNameFor: entry name) endsWith: relative) ifTrue: [
+					entry name = name ifTrue: [^ next key fullNameFor: entry name].
+					suffixMatch ifNil: [suffixMatch := next key fullNameFor: entry name]]]]]
+			on: Error do: [:error | ]].
+	^ suffixMatch
 ]
 
 {

@@ -94,6 +94,63 @@ SWATermCodeReferenceTest >> testClassSideMethod [
 
 {
 	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:25'
+}
+SWATermCodeReferenceTest >> testCrossRefKeyNamesTheImplementingClass [
+	self assert: 'SWATermCodeReference' equals: (self referenceIn: 'SWATermCodeReference' at: 1) crossRefKey.
+	self assert: 'SWATermCodeReference>>browse' equals: (self referenceIn: 'SWATermCodeReference>>browse' at: 1) crossRefKey.
+	self assert: 'SWATermCodeReference class>>inlineCodeColor' equals: (self referenceIn: 'SWATermCodeReference class>>inlineCodeColor' at: 1) crossRefKey.
+	self assert: 'Object>>printString' equals: (self referenceIn: 'SWATermCodeReference>>printString' at: 1) crossRefKey.
+	self assert: (self codeReferenceIn: 'printOn:' at: 1) crossRefKey isNil.
+]
+
+{
+	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+}
+SWATermCodeReferenceTest >> testFileInProseIsNotAReference [
+	self assert: (self referenceIn: 'see notes.md here' at: 6) isNil.
+]
+
+{
+	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+}
+SWATermCodeReferenceTest >> testFileNameInCodeIsOneReference [
+	| line reference |
+	line := 'see linear-changes-only.png here'.
+	reference := SWATermCodeReference in: line at: 10 inCode: [:i | i between: 5 and: 27].
+	self assert: #file equals: reference kind.
+	self assert: 'linear-changes-only.png' equals: reference text.
+	self assert: 5 equals: reference first.
+	self assert: 27 equals: reference last.
+]
+
+{
+	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+}
+SWATermCodeReferenceTest >> testFindsAFileByNameBelowADirectory [
+	| name reference |
+	name := FileDirectory localNameFor: Smalltalk imageName.
+	reference := self codeReferenceIn: name at: 1.
+	self assert: #file equals: reference kind.
+	self assert: Smalltalk imageName equals: (reference findFileIn: (FileDirectory on: (FileDirectory dirPathFor: Smalltalk imageName))).
+]
+
+{
+	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:48'
+}
+SWATermCodeReferenceTest >> testFindsAFileByTheEndOfItsName [
+	| name reference |
+	name := FileDirectory localNameFor: Smalltalk imageName.
+	reference := self codeReferenceIn: (name allButFirst: 3) at: 1.
+	self assert: Smalltalk imageName equals: (reference findFileIn: (FileDirectory on: (FileDirectory dirPathFor: Smalltalk imageName))).
+]
+
+{
+	#category : #tests,
 	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:08'
 }
 SWATermCodeReferenceTest >> testInlineCodeActivatesShortNames [
@@ -145,6 +202,29 @@ SWATermCodeReferenceTest >> testMethodKeepsColon [
 	self assert: #in:at:inCode: equals: reference selector.
 	self assert: 5 equals: reference first.
 	self assert: 45 equals: reference last.
+]
+
+{
+	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+}
+SWATermCodeReferenceTest >> testNotFiles [
+	self deny: (SWATermCodeReference looksLikeFile: 'SRGrabAction>>run:').
+	self deny: (SWATermCodeReference looksLikeFile: '0.01').
+	self deny: (SWATermCodeReference looksLikeFile: 'https://opencode.ai/docs').
+	self deny: (SWATermCodeReference looksLikeFile: 'SROpenCode').
+	self assert: #method equals: (self codeReferenceIn: 'SWATermCodeReference>>browse' at: 3) kind.
+]
+
+{
+	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+}
+SWATermCodeReferenceTest >> testPathInCodeIsOneReference [
+	| reference |
+	reference := self codeReferenceIn: 'journal/2026-12-03-terminal.png' at: 12.
+	self assert: #file equals: reference kind.
+	self assert: 'journal/2026-12-03-terminal.png' equals: reference text.
 ]
 
 {
