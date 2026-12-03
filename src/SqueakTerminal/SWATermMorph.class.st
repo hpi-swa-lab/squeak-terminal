@@ -315,6 +315,25 @@ SWATermMorph class >> startUp: resuming [
 ]
 
 {
+	#category : #'code references',
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:07'
+}
+SWATermMorph >> activatesCodeReferences [
+	^ self valueOfProperty: #activatesCodeReferences ifAbsent: [false]
+]
+
+{
+	#category : #'code references',
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:14'
+}
+SWATermMorph >> activatesCodeReferences: aBoolean [
+	self setProperty: #activatesCodeReferences toValue: aBoolean.
+	aBoolean
+		ifTrue: [self setProperty: #codeReferenceHover toValue: (SWATermCodeReferenceHover on: self)]
+		ifFalse: [self removeProperty: #codeReferenceHover].
+]
+
+{
 	#category : #menu,
 	#'squeak_changestamp' : 'MCPServer 7/23/2026 14:56'
 }
@@ -365,6 +384,14 @@ SWATermMorph >> cellAtPoint: aPoint [
 	col := col min: terminal cols - 1.
 	row := row min: terminal rows - 1.
 	^ col @ row
+]
+
+{
+	#category : #accessing,
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:15'
+}
+SWATermMorph >> cellExtent [
+	^ cellWidth @ cellHeight
 ]
 
 {
@@ -446,6 +473,38 @@ SWATermMorph >> clipboardHasOnlyPicture [
 	(raw includesAnyOf: #(1 7 13)) ifTrue: [ ^ false ].
 	^ (raw includesAnyOf: #(2 8 17))
 		or: [ mimes anySatisfy: [ :m | m asString beginsWith: 'image/' ] ]
+]
+
+{
+	#category : #'code references',
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:14'
+}
+SWATermMorph >> codeReferenceAt: aCell [
+	^ self codeReferenceIn: (self displayRowBytes: aCell y) at: aCell x
+]
+
+{
+	#category : #'code references',
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:21'
+}
+SWATermMorph >> codeReferenceIn: rowBytes at: aColumn [
+	| cells string |
+	cells := terminal cellsIn: rowBytes.
+	string := String new: cells size withAll: $ .
+	cells doWithIndex: [:cell :i | cell character ifNotNil: [:c | c asInteger > 0 ifTrue: [string at: i put: c]]].
+	^ SWATermCodeReference
+		in: string
+		at: aColumn + 1
+		inCode: [:i | SWATermCodeReference isInlineCode: (cells at: i) fgColor]
+]
+
+{
+	#category : #'code references',
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:14'
+}
+SWATermMorph >> codeReferenceSpanAt: aPointOrNil [
+	"Answer {row. firstColumn. lastColumn}, 1-based columns, or nil."
+	^ (self valueOfProperty: #codeReferenceHover) ifNotNil: [:hover | hover spanAt: aPointOrNil]
 ]
 
 {
@@ -538,6 +597,16 @@ SWATermMorph >> displayRowBytes: row [
 	^ index <= terminal scrollbackSize
 		ifTrue: [ terminal historyRowBytes: index ]
 		ifFalse: [ terminal rowBytes: index - terminal scrollbackSize - 1 ]
+]
+
+{
+	#category : #'code references',
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:14'
+}
+SWATermMorph >> displayedRowBytes: row [
+	"The bytes last drawn for a row; readable from the XR world process without touching libvterm."
+	^ rowSignatures ifNotNil: [:signatures |
+		(row between: 0 and: signatures size - 1) ifTrue: [signatures at: row + 1]]
 ]
 
 {
@@ -1037,7 +1106,7 @@ SWATermMorph >> logEvent: aStringBlock [
 
 {
 	#category : #'event handling',
-	#'squeak_changestamp' : 'MCPServer (jl) 11/13/2026 14:25'
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:07'
 }
 SWATermMorph >> mouseDown: evt [
 	"Grab keyboard focus so typing goes to the shell."
@@ -1045,6 +1114,7 @@ SWATermMorph >> mouseDown: evt [
 		' yellow=', evt yellowButtonChanged printString ].
 	evt hand newKeyboardFocus: self.
 	self isDetached ifTrue: [ ^ self reattach ].
+	(self openCodeReferenceFor: evt) ifTrue: [ ^ self ].
 	(self reportPress: evt) ifTrue: [ ^ self ].
 	evt yellowButtonChanged
 		ifTrue: [ ^ self yellowButtonActivity: evt shiftPressed ].
@@ -1126,6 +1196,21 @@ SWATermMorph >> navigationKeyFor: evt [
 		[ 12 ] -> [ terminal keyPageDown ].
 		[ 5 ] -> [ terminal keyInsert ]
 	} otherwise: [ nil ]
+]
+
+{
+	#category : #'code references',
+	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:07'
+}
+SWATermMorph >> openCodeReferenceFor: evt [
+	"Answer whether the press opened a tool. Shift still starts a selection."
+	| reference |
+	self activatesCodeReferences ifFalse: [^ false].
+	(evt redButtonChanged and: [evt shiftPressed not]) ifFalse: [^ false].
+	reference := self codeReferenceAt: (self cellAtPoint: evt position).
+	reference ifNil: [^ false].
+	reference browse.
+	^ true
 ]
 
 {
