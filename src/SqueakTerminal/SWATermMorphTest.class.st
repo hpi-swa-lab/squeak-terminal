@@ -24,6 +24,21 @@ SWATermMorphTest >> escape: aString [
 ]
 
 {
+	#category : #helpers,
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:37'
+}
+SWATermMorphTest >> feedSidebarFrom: aColumn [
+	"Every row paints a blue sidebar from aColumn on, the way opencode does on a wide terminal."
+
+	| term line |
+	term := SWATermMorph new.
+	line := (String new: aColumn withAll: $ ), (String with: Character escape), '[44m', (String new: term terminal cols - aColumn withAll: $ ), (String with: Character escape), '[0m'.
+	1 to: term terminal rows - 1 do: [:row | term feed: line, (String with: Character cr with: Character lf)].
+	term feed: line.
+	^ term
+]
+
+{
 	#category : #running,
 	#'squeak_changestamp' : 'MCPServer (jl) 11/11/2026 10:56'
 }
@@ -37,6 +52,35 @@ SWATermMorphTest >> setUp [
 }
 SWATermMorphTest >> tearDown [
 	morph terminal free.
+]
+
+{
+	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+}
+SWATermMorphTest >> testAPlainShellIsAllMainPane [
+
+	| term |
+	term := SWATermMorph new.
+	term feed: 'ls -l'.
+	self assert: {term bounds} equals: term paneBounds.
+	self assert: term bounds equals: term primaryPaneBounds.
+]
+
+{
+	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+}
+SWATermMorphTest >> testAScrollbarStaysWithItsPane [
+	"opencode draws a one-column scrollbar at the right of its main pane."
+
+	| term esc line |
+	term := SWATermMorph new.
+	esc := String with: Character escape.
+	line := (String new: 89 withAll: $ ), esc, '[47m ', esc, '[0m  ', esc, '[44m', (String new: 28 withAll: $ ), esc, '[0m'.
+	1 to: term terminal rows - 1 do: [:row | term feed: line, (String with: Character cr with: Character lf)].
+	term feed: line.
+	self assert: {0 to: 91. 92 to: 119} equals: term paneColumnRanges.
 ]
 
 {
@@ -122,4 +166,16 @@ SWATermMorphTest >> testTextChangeRepaintsRow [
 	morph imageForm.
 	morph feed: (self escape: '[1;1H'), (self escape: '[41m'), 'xyz', (self escape: '[0m'), (self escape: '[6;1H').
 	self assert: ((self colorOfCellAtRow: 0 col: 0) red > 0.5).
+]
+
+{
+	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+}
+SWATermMorphTest >> testTheMainPaneEndsWhereTheSidebarBegins [
+
+	| term |
+	term := self feedSidebarFrom: 80.
+	self assert: {0 to: 79. 80 to: 119} equals: term paneColumnRanges.
+	self assert: 80 * term cellExtent x equals: term primaryPaneBounds width.
 ]

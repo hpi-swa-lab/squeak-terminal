@@ -271,6 +271,15 @@ SWATermMorph class >> logLine: aString [
 ]
 
 {
+	#category : #geometry,
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+}
+SWATermMorph class >> minimumPaneColumns [
+
+	^ 8
+]
+
+{
 	#category : #'instance creation',
 	#'squeak_changestamp' : 'MCPServer (SqueakXR) 11/6/2026 15:27'
 }
@@ -1269,6 +1278,60 @@ SWATermMorph >> orderedSelection [
 ]
 
 {
+	#category : #geometry,
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+}
+SWATermMorph >> paneBounds [
+	"Left to right, in the morph''s coordinates."
+
+	^ self paneColumnRanges collect: [:range |
+		(self left + (range first * cellWidth)) @ self top
+			corner: (self left + ((range last + 1) * cellWidth min: self width)) @ self bottom]
+]
+
+{
+	#category : #geometry,
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+}
+SWATermMorph >> paneColumnRanges [
+	"Strips narrower than a pane, a scrollbar or a border, join the pane before them."
+
+	| starts ranges |
+	starts := OrderedCollection with: 0.
+	self paneEdgeColumns do: [:column | starts add: column].
+	ranges := OrderedCollection new.
+	starts withIndexDo: [:start :index | | stop |
+		stop := index < starts size ifTrue: [(starts at: index + 1) - 1] ifFalse: [terminal cols - 1].
+		(ranges notEmpty and: [stop - start + 1 < self class minimumPaneColumns])
+			ifTrue: [ranges addLast: (ranges removeLast first to: stop)]
+			ifFalse: [ranges addLast: (start to: stop)]].
+	(ranges size > 1 and: [ranges first size < self class minimumPaneColumns]) ifTrue: [
+		ranges addFirst: (ranges removeFirst first to: ranges removeFirst last)].
+	^ ranges asArray
+]
+
+{
+	#category : #geometry,
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+}
+SWATermMorph >> paneEdgeColumns [
+	"Columns where the background changes on at least three of four rows."
+
+	| counts rows |
+	rows := terminal rows.
+	counts := Array new: terminal cols withAll: 0.
+	0 to: rows - 1 do: [:row | | cells previous |
+		cells := terminal cellsIn: (self displayRowBytes: row).
+		previous := nil.
+		(cells first: (cells size min: terminal cols)) doWithIndex: [:cell :index | | background |
+			background := (self coloursOf: cell row: row col: index - 1) value.
+			(previous notNil and: [background ~= previous]) ifTrue: [
+				counts at: index put: (counts at: index) + 1].
+			previous := background]].
+	^ (1 to: terminal cols) select: [:index | (counts at: index) * 4 >= (rows * 3)] thenCollect: [:index | index - 1]
+]
+
+{
 	#category : #clipboard,
 	#'squeak_changestamp' : 'MCPServer (jl) 11/13/2026 14:42'
 }
@@ -1314,6 +1377,16 @@ SWATermMorph >> pastePictureSignal [
 SWATermMorph >> preferredExtent [
 	"Size that exactly fits the terminal grid."
 	^ (terminal cols * cellWidth) @ (terminal rows * cellHeight)
+]
+
+{
+	#category : #geometry,
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+}
+SWATermMorph >> primaryPaneBounds [
+	"The reader looks at the main pane, the leftmost; sidebars and splits come after it."
+
+	^ self paneBounds first
 ]
 
 {
