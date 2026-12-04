@@ -1312,15 +1312,15 @@ SWATermMorph >> paneColumnRanges [
 
 {
 	#category : #geometry,
-	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 15:55'
 }
 SWATermMorph >> paneEdgeColumns [
-	"Columns where the background changes on at least three of four rows."
+	"Columns where the background changes on at least three of four sampled rows. Nine rows are enough for panes that span the screen, and reading every cell is too slow for the frame loop."
 
 	| counts rows |
-	rows := terminal rows.
+	rows := 0 to: terminal rows - 1 by: (terminal rows // 9 max: 1).
 	counts := Array new: terminal cols withAll: 0.
-	0 to: rows - 1 do: [:row | | cells previous |
+	rows do: [:row | | cells previous |
 		cells := terminal cellsIn: (self displayRowBytes: row).
 		previous := nil.
 		(cells first: (cells size min: terminal cols)) doWithIndex: [:cell :index | | background |
@@ -1328,7 +1328,7 @@ SWATermMorph >> paneEdgeColumns [
 			(previous notNil and: [background ~= previous]) ifTrue: [
 				counts at: index put: (counts at: index) + 1].
 			previous := background]].
-	^ (1 to: terminal cols) select: [:index | (counts at: index) * 4 >= (rows * 3)] thenCollect: [:index | index - 1]
+	^ (1 to: terminal cols) select: [:index | (counts at: index) * 4 >= (rows size * 3)] thenCollect: [:index | index - 1]
 ]
 
 {
@@ -1377,16 +1377,6 @@ SWATermMorph >> pastePictureSignal [
 SWATermMorph >> preferredExtent [
 	"Size that exactly fits the terminal grid."
 	^ (terminal cols * cellWidth) @ (terminal rows * cellHeight)
-]
-
-{
-	#category : #geometry,
-	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
-}
-SWATermMorph >> primaryPaneBounds [
-	"The reader looks at the main pane, the leftmost; sidebars and splits come after it."
-
-	^ self paneBounds first
 ]
 
 {
