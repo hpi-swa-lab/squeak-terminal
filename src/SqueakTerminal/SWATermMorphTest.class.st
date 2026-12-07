@@ -85,6 +85,18 @@ SWATermMorphTest >> testAScrollbarStaysWithItsPane [
 
 {
 	#category : #tests,
+	#'squeak_changestamp' : 'jl-MCPServer 12/7/2026 10:42'
+}
+SWATermMorphTest >> testATerminalWithoutEmulatorIsAllMainPane [
+
+	| term |
+	term := SWATermMorph new.
+	term detachAfterSnapshot.
+	self assert: {term bounds} equals: term paneBounds.
+]
+
+{
+	#category : #tests,
 	#'squeak_changestamp' : 'MCPServer (jl) 11/11/2026 10:56'
 }
 SWATermMorphTest >> testColourOnlyChangeRepaintsRow [

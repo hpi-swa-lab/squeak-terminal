@@ -1279,11 +1279,12 @@ SWATermMorph >> orderedSelection [
 
 {
 	#category : #geometry,
-	#'squeak_changestamp' : 'jl-MCPServer 12/4/2026 13:48'
+	#'squeak_changestamp' : 'jl-MCPServer 12/7/2026 10:42'
 }
 SWATermMorph >> paneBounds [
-	"Left to right, in the morph''s coordinates."
+	"Left to right, in the morph's coordinates. Without an emulator, e.g. detached after a restart, there are no cells to tell panes apart."
 
+	terminal ifNil: [^ {self bounds}].
 	^ self paneColumnRanges collect: [:range |
 		(self left + (range first * cellWidth)) @ self top
 			corner: (self left + ((range last + 1) * cellWidth min: self width)) @ self bottom]
