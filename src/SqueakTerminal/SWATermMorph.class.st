@@ -518,10 +518,11 @@ SWATermMorph >> codeReferenceIn: rowBytes at: aColumn [
 
 {
 	#category : #'code references',
-	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:14'
+	#'squeak_changestamp' : 'jl-MCPServer 12/8/2026 10:32'
 }
 SWATermMorph >> codeReferenceSpanAt: aPointOrNil [
 	"Answer {row. firstColumn. lastColumn}, 1-based columns, or nil."
+	terminal ifNil: [^ nil].
 	^ (self valueOfProperty: #codeReferenceHover) ifNotNil: [:hover | hover spanAt: aPointOrNil]
 ]
 
