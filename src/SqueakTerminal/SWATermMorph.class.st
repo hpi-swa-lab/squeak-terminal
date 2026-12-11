@@ -486,10 +486,20 @@ SWATermMorph >> clipboardHasOnlyPicture [
 
 {
 	#category : #'code references',
-	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:14'
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 15:04'
 }
 SWATermMorph >> codeReferenceAt: aCell [
-	^ self codeReferenceIn: (self displayRowBytes: aCell y) at: aCell x
+	^ ((self valueOfProperty: #codeReferenceFinder) ifNotNil: [:finder | finder value: self value: aCell])
+		ifNil: [self codeReferenceIn: (self displayRowBytes: aCell y) at: aCell x]
+]
+
+{
+	#category : #'code references',
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 15:04'
+}
+SWATermMorph >> codeReferenceFinder: aBlockOrNil [
+	"A block taking this morph and a cell, answering a reference the text alone does not show, or nil."
+	self setProperty: #codeReferenceFinder toValue: aBlockOrNil.
 ]
 
 {

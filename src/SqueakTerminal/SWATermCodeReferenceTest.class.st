@@ -21,6 +21,17 @@ SWATermCodeReferenceTest >> codeReferenceIn: aString at: anIndex codeFrom: aFirs
 ]
 
 {
+	#category : #private,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReferenceTest >> inScratchDirectoryDo: aBlock [
+	| directory |
+	directory := FileDirectory default directoryNamed: 'swaterm-test-', 1e9 atRandom printString.
+	directory assureExistence.
+	[aBlock value: directory] ensure: [directory recursiveDelete]
+]
+
+{
 	#category : #tests,
 	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:08'
 }
@@ -127,6 +138,16 @@ SWATermCodeReferenceTest >> testFileNameInCodeIsOneReference [
 ]
 
 {
+	#category : #'tests - opening',
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReferenceTest >> testFindsADirectoryWithTrailingSlash [
+	self inScratchDirectoryDo: [:directory | | reference |
+		reference := SWATermCodeReference new setKind: #file className: nil isMeta: false selector: nil text: directory localName, '/'.
+		self assert: directory fullName equals: (reference findFileIn: directory containingDirectory)]
+]
+
+{
 	#category : #tests,
 	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
 }
@@ -147,6 +168,17 @@ SWATermCodeReferenceTest >> testFindsAFileByTheEndOfItsName [
 	name := FileDirectory localNameFor: Smalltalk imageName.
 	reference := self codeReferenceIn: (name allButFirst: 3) at: 1.
 	self assert: Smalltalk imageName equals: (reference findFileIn: (FileDirectory on: (FileDirectory dirPathFor: Smalltalk imageName))).
+]
+
+{
+	#category : #'tests - opening',
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReferenceTest >> testIgnoresLineNumbersInPaths [
+	self inScratchDirectoryDo: [:directory | | file reference |
+		file := self write: 'x' asByteArray to: (directory fullNameFor: 'notes.md').
+		reference := SWATermCodeReference new setKind: #file className: nil isMeta: false selector: nil text: directory localName, '/notes.md:12:3'.
+		self assert: file equals: (reference findFileIn: directory containingDirectory)]
 ]
 
 {
@@ -205,6 +237,16 @@ SWATermCodeReferenceTest >> testMethodKeepsColon [
 ]
 
 {
+	#category : #'tests - opening',
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReferenceTest >> testMissingTargetsHaveNoOpener [
+	self inScratchDirectoryDo: [:directory |
+		self assert: nil equals: (SWATermCodeReference openerFor: (directory fullNameFor: 'missing.md')).
+		self assert: nil equals: (SWATermCodeReference openerFor: (directory fullNameFor: 'missing'))]
+]
+
+{
 	#category : #tests,
 	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
 }
@@ -214,6 +256,42 @@ SWATermCodeReferenceTest >> testNotFiles [
 	self deny: (SWATermCodeReference looksLikeFile: 'https://opencode.ai/docs').
 	self deny: (SWATermCodeReference looksLikeFile: 'SROpenCode').
 	self assert: #method equals: (self codeReferenceIn: 'SWATermCodeReference>>browse' at: 3) kind.
+]
+
+{
+	#category : #'tests - opening',
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReferenceTest >> testOpensImagesAsImages [
+	self inScratchDirectoryDo: [:directory | | png jpeg |
+		png := directory fullNameFor: 'shot.PNG'.
+		PNGReadWriter putForm: (Form extent: 2 @ 2 depth: 32) onFileNamed: png.
+		jpeg := self write: #[255 216 255 0] to: (directory fullNameFor: 'photo.jpg').
+		self assert: #openImageFile: equals: (SWATermCodeReference openerFor: png).
+		self assert: #openImageFile: equals: (SWATermCodeReference openerFor: jpeg)]
+]
+
+{
+	#category : #'tests - opening',
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReferenceTest >> testOpensMarkdownAsText [
+	self inScratchDirectoryDo: [:directory |
+		self
+			assert: #openTextFile:
+			equals: (SWATermCodeReference openerFor: (self write: '# Title' asByteArray to: (directory fullNameFor: 'notes.md')))]
+]
+
+{
+	#category : #'tests - opening',
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReferenceTest >> testOpensOnlyDirectoriesInAFileList [
+	self inScratchDirectoryDo: [:directory |
+		self assert: #openDirectory: equals: (SWATermCodeReference openerFor: directory fullName).
+		self
+			assert: nil
+			equals: (SWATermCodeReference openerFor: (self write: #[0 1 2 0] to: (directory fullNameFor: 'blob.bin')))]
 ]
 
 {
@@ -238,6 +316,18 @@ SWATermCodeReferenceTest >> testProseIsInactive [
 ]
 
 {
+	#category : #'tests - opening',
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 15:52'
+}
+SWATermCodeReferenceTest >> testReportsWhatAClickDid [
+	self inScratchDirectoryDo: [:directory | | messages |
+		messages := OrderedCollection new.
+		SWATermCodeReference open: (directory fullNameFor: 'missing.md') reporting: [:message | messages add: message].
+		SWATermCodeReference open: (self write: #[0 1 2 0] to: (directory fullNameFor: 'blob.bin')) reporting: [:message | messages add: message].
+		self assert: #('No file missing.md' 'No viewer for blob.bin') equals: messages asArray]
+]
+
+{
 	#category : #tests,
 	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:20'
 }
@@ -245,4 +335,15 @@ SWATermCodeReferenceTest >> testTokenStopsAtStyleChange [
 	| reference |
 	reference := self codeReferenceIn: 'xSWATermCodeReference' at: 5 codeFrom: 2 to: 21.
 	self assert: 'SWATermCodeReference' equals: reference text.
+]
+
+{
+	#category : #private,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReferenceTest >> write: aByteArray to: aFullName [
+	| file |
+	file := (FileStream newFileNamed: aFullName) binary.
+	[file nextPutAll: aByteArray] ensure: [file close].
+	^ aFullName
 ]

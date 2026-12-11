@@ -18,6 +18,14 @@ Class {
 }
 
 {
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReference class >> exists: aFullName [
+	^ (FileDirectory default fileExists: aFullName) or: [FileDirectory default directoryExists: aFullName]
+]
+
+{
 	#category : #parsing,
 	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
 }
@@ -83,6 +91,17 @@ SWATermCodeReference class >> isInlineCode: aColor [
 ]
 
 {
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReference class >> isTextFile: aFullName [
+	"No NUL byte in the first 4 kB, the test git uses."
+	| file |
+	file := (FileStream readOnlyFileNamed: aFullName) binary.
+	^ [((file next: 4096) includes: 0) not] ensure: [file close]
+]
+
+{
 	#category : #parsing,
 	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 11:07'
 }
@@ -121,16 +140,75 @@ SWATermCodeReference class >> looksLikeSelector: aString [
 
 {
 	#category : #files,
-	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 15:52'
 }
-SWATermCodeReference class >> openFileListOn: aFullName [
-	| list index name |
-	list := FileList newOn: (FileDirectory on: (FileDirectory dirPathFor: aFullName)).
-	ToolBuilder open: list.
+SWATermCodeReference class >> open: aFullName [
+	^ self open: aFullName reporting: [:message | Transcript showln: message]
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 15:52'
+}
+SWATermCodeReference class >> open: aFullName reporting: aBlock [
+	"aBlock takes one line saying what happened."
+	| selector name |
 	name := FileDirectory localNameFor: aFullName.
-	index := list fileList findFirst: [:each | (list fileNameFromFormattedItem: each) = name].
-	index > 0 ifTrue: [list fileListIndex: index].
-	^ list
+	selector := self openerFor: aFullName.
+	selector ifNil: [^ aBlock value: ((self exists: aFullName) ifTrue: ['No viewer for '] ifFalse: ['No file ']), name].
+	[self perform: selector with: aFullName]
+		on: Error
+		do: [:error | ^ aBlock value: 'Cannot open ', name, ': ', error messageText].
+	aBlock value: 'Opened ', name.
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReference class >> openArchive: aFullName [
+	^ ArchiveViewer openOn: aFullName
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReference class >> openDirectory: aFullName [
+	^ ToolBuilder open: (FileList newOn: (FileDirectory on: aFullName))
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 15:52'
+}
+SWATermCodeReference class >> openImageFile: aFullName [
+	"In XR only windows get a panel of their own; a bare image morph stays invisible in the desktop world."
+	^ (SketchMorph withForm: (Form fromFileNamed: aFullName)) openInWindowLabeled: (FileDirectory localNameFor: aFullName)
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReference class >> openTextFile: aFullName [
+	^ FileList openEditorOn: (FileStream readOnlyFileNamed: aFullName) editString: nil
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReference class >> openerFor: aFullName [
+	"The class-side selector that shows aFullName, nil when it is missing or nothing here shows it. The file list is for directories only."
+	| extension |
+	(FileDirectory default directoryExists: aFullName) ifTrue: [^ #openDirectory:].
+	(FileDirectory default fileExists: aFullName) ifFalse: [^ nil].
+	extension := (FileDirectory extensionFor: aFullName) asLowercase.
+	(ImageReadWriter allTypicalFileExtensions includes: extension) ifTrue: [^ #openImageFile:].
+	(#('zip' 'mcz') includes: extension) ifTrue: [^ #openArchive:].
+	(self isTextFile: aFullName) ifTrue: [^ #openTextFile:].
+	^ nil
 ]
 
 {
@@ -194,16 +272,24 @@ SWATermCodeReference >> browse [
 
 {
 	#category : #files,
-	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:47'
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 15:52'
 }
 SWATermCodeReference >> browseFileIn: aDirectory [
-	"Searching may walk a large tree, so it runs below the MCP evaluations; the file browser opens in the UI process."
+	^ self browseFileIn: aDirectory reporting: [:message | Transcript showln: message, ' (in ', aDirectory fullName, ')']
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 15:52'
+}
+SWATermCodeReference >> browseFileIn: aDirectory reporting: aBlock [
+	"Searching may walk a large tree, so it runs below the MCP evaluations; the viewer opens in the UI process. aBlock takes one line saying what happened."
 	[| path |
 	path := self findFileIn: aDirectory.
 	Project current addDeferredUIMessage: [
 		path
-			ifNil: [Transcript showln: 'No file ', text, ' below ', aDirectory fullName]
-			ifNotNil: [self class openFileListOn: path]]]
+			ifNil: [aBlock value: 'No file ', text]
+			ifNotNil: [self class open: path reporting: aBlock]]]
 		forkAt: Processor systemBackgroundPriority
 		named: 'find ', text
 ]
@@ -221,14 +307,14 @@ SWATermCodeReference >> crossRefKey [
 
 {
 	#category : #files,
-	#'squeak_changestamp' : 'jl-MCPServer 12/3/2026 16:48'
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
 }
 SWATermCodeReference >> findFileIn: aDirectory [
-	"Full name of the file text names: as a path from aDirectory or absolute, else the first file of that name below it, else the first whose name ends with it (replies shorten '2026-12-03-terminal.png' to 'terminal.png'). Hidden directories and node_modules are skipped."
+	"Full name of the file or directory text names as a path from aDirectory or absolute, else the first file of that name below it, else the first whose name ends with it (replies shorten '2026-12-03-terminal.png' to 'terminal.png'). Hidden directories and node_modules are skipped."
 	| relative name queue visited suffixMatch |
-	relative := (text copyReplaceAll: '/' with: FileDirectory slash) copyReplaceAll: '\' with: FileDirectory slash.
-	(FileDirectory default fileExists: relative) ifTrue: [^ FileDirectory default fullNameFor: relative].
-	(aDirectory fileExists: relative) ifTrue: [^ aDirectory fullNameFor: relative].
+	relative := self pathText.
+	(self class exists: (FileDirectory default fullNameFor: relative)) ifTrue: [^ FileDirectory default fullNameFor: relative].
+	(self class exists: (aDirectory fullNameFor: relative)) ifTrue: [^ aDirectory fullNameFor: relative].
 	name := FileDirectory localNameFor: relative.
 	queue := OrderedCollection with: aDirectory -> 0.
 	visited := 0.
@@ -278,6 +364,22 @@ SWATermCodeReference >> kind [
 }
 SWATermCodeReference >> last [
 	^ last
+]
+
+{
+	#category : #files,
+	#'squeak_changestamp' : 'jl-MCPServer 12/11/2026 14:14'
+}
+SWATermCodeReference >> pathText [
+	"Replies name places as path:line or path:line:column, and directories with a trailing slash."
+	| path |
+	path := (text copyReplaceAll: '/' with: FileDirectory slash) copyReplaceAll: '\' with: FileDirectory slash.
+	2 timesRepeat: [| colon |
+		colon := path lastIndexOf: $:.
+		(colon > 1 and: [colon < path size and: [(path allButFirst: colon) allSatisfy: [:c | c isDigit]]])
+			ifTrue: [path := path first: colon - 1]].
+	[path size > 1 and: [path last = FileDirectory pathNameDelimiter]] whileTrue: [path := path allButLast].
+	^ path
 ]
 
 {
